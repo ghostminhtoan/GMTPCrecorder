@@ -511,7 +511,11 @@ class MainScreen extends StatelessWidget {
                 onChanged: (v) =>
                     vm.updateConfig(() => c.recordSystemAudio = v),
               ),
-              _vuMeterBar(vm.systemAudioLevel, GmtpcTheme.cyanNeon),
+              ValueListenableBuilder<double>(
+                valueListenable: vm.sysVuNotifier,
+                builder: (_, level, _) =>
+                    _vuMeterBar(level, GmtpcTheme.cyanNeon),
+              ),
               _sliderLabel(
                   'Vol (%)',
                   c.systemAudioVolume.toDouble(),
@@ -586,7 +590,11 @@ class MainScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              _vuMeterBar(vm.micAudioLevel, GmtpcTheme.emeraldGreen),
+              ValueListenableBuilder<double>(
+                valueListenable: vm.micVuNotifier,
+                builder: (_, level, _) =>
+                    _vuMeterBar(level, GmtpcTheme.emeraldGreen),
+              ),
               _sliderLabel(
                   'Vol (%)',
                   c.microphoneVolume.toDouble(),
@@ -750,14 +758,19 @@ class MainScreen extends StatelessWidget {
                 ),
             ],
           ),
-          Wrap(
-            spacing: 16,
-            children: [
-              _hudStat('TIME', vm.elapsedTimeString, GmtpcTheme.cyanNeon),
-              _hudStat('SIZE', vm.fileSizeString, GmtpcTheme.amberGold),
-              _hudStat('FPS', vm.currentFpsString, GmtpcTheme.emeraldGreen),
-              _hudStat('FRAMES', vm.recordedFramesString, GmtpcTheme.infoBlue),
-            ],
+          ValueListenableBuilder<RecordingStats>(
+            valueListenable: vm.statsNotifier,
+            builder: (_, st, _) => Wrap(
+              spacing: 16,
+              children: [
+                _hudStat('TIME', st.formattedTime, GmtpcTheme.cyanNeon),
+                _hudStat('SIZE', st.formattedSize, GmtpcTheme.amberGold),
+                _hudStat('FPS', '${st.currentFps.toStringAsFixed(1)} FPS',
+                    GmtpcTheme.emeraldGreen),
+                _hudStat(
+                    'FRAMES', '${st.recordedFrames} frames', GmtpcTheme.infoBlue),
+              ],
+            ),
           ),
           OutlinedButton.icon(
             onPressed: vm.openOutputFolder,

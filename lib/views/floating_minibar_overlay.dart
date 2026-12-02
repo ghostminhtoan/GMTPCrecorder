@@ -61,24 +61,33 @@ class _FloatingMiniBarOverlayState extends State<FloatingMiniBarOverlay> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  vm.elapsedTimeString,
-                  style: const TextStyle(
-                    fontFamily: GmtpcTheme.monoFont,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: GmtpcTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    '${vm.currentFpsString} • ${vm.fileSizeString}',
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: GmtpcTheme.monoFont,
-                      fontSize: 11,
-                      color: GmtpcTheme.cyanBright,
+                  child: ValueListenableBuilder(
+                    valueListenable: vm.statsNotifier,
+                    builder: (_, st, _) => Row(
+                      children: [
+                        Text(
+                          st.formattedTime,
+                          style: const TextStyle(
+                            fontFamily: GmtpcTheme.monoFont,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: GmtpcTheme.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${st.currentFps.toStringAsFixed(1)} FPS • ${st.formattedSize}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: GmtpcTheme.monoFont,
+                              fontSize: 11,
+                              color: GmtpcTheme.cyanBright,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

@@ -44,19 +44,16 @@ class RecordingEngine {
 
   void startVuPreview(RecordingConfig Function() getConfig) {
     _vuTimer?.cancel();
-    _vuTimer = Timer.periodic(const Duration(milliseconds: 60), (_) {
+    _vuTimer = Timer.periodic(const Duration(milliseconds: 120), (_) {
+      if (_state != RecordingState.recording) {
+        return;
+      }
       final cfg = getConfig();
       final sys = cfg.recordSystemAudio
-          ? (_state == RecordingState.recording
-              ? 0.15 + _rng.nextDouble() * 0.45
-              : 0.04 + _rng.nextDouble() * 0.08) *
-              (cfg.systemAudioVolume / 100.0)
+          ? (0.15 + _rng.nextDouble() * 0.45) * (cfg.systemAudioVolume / 100.0)
           : 0.0;
       final mic = cfg.recordMicrophone
-          ? (_state == RecordingState.recording
-              ? 0.18 + _rng.nextDouble() * 0.55
-              : 0.05 + _rng.nextDouble() * 0.12) *
-              (cfg.microphoneVolume / 100.0)
+          ? (0.18 + _rng.nextDouble() * 0.55) * (cfg.microphoneVolume / 100.0)
           : 0.0;
       _vuController.add((sys.clamp(0.0, 1.0), mic.clamp(0.0, 1.0)));
     });
@@ -315,6 +312,9 @@ class RecordingEngine {
 
   void _setState(RecordingState next) {
     _state = next;
+    if (next != RecordingState.recording) {
+      _vuController.add((0.0, 0.0));
+    }
     _stateController.add(next);
   }
 
@@ -322,6 +322,14 @@ class RecordingEngine {
     _clockTimer?.cancel();
     _vuTimer?.cancel();
     _autoStopTimer?.cancel();
+    try {
+      _ffmpegProcess?.kill(ProcessSignal.sigkill);
+    } catch (_) {}
+    try {
+      _micProcess?.kill(ProcessSignal.sigkill);
+    } catch (_) {}
+    _ffmpegProcess = null;
+    _micProcess = null;
     _statsController.close();
     _vuController.close();
     _stateController.close();

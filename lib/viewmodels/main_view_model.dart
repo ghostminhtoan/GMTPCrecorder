@@ -38,6 +38,11 @@ class MainViewModel extends ChangeNotifier {
   double systemAudioLevel = 0.0;
   double micAudioLevel = 0.0;
 
+  final ValueNotifier<double> sysVuNotifier = ValueNotifier<double>(0.0);
+  final ValueNotifier<double> micVuNotifier = ValueNotifier<double>(0.0);
+  final ValueNotifier<RecordingStats> statsNotifier =
+      ValueNotifier<RecordingStats>(RecordingStats());
+
   bool autoShowMiniBar = true;
   bool isMiniBarVisible = false;
   bool isAudioMonitoringEnabled = false;
@@ -112,11 +117,20 @@ class MainViewModel extends ChangeNotifier {
     _engine.vuStream.listen((levels) {
       systemAudioLevel = levels.$1;
       micAudioLevel = levels.$2;
-      notifyListeners();
+      sysVuNotifier.value = levels.$1;
+      micVuNotifier.value = levels.$2;
     });
     _engine.statsStream.listen((s) {
       stats = s;
-      notifyListeners();
+      statsNotifier.value = RecordingStats(
+        elapsedTime: s.elapsedTime,
+        recordedFrames: s.recordedFrames,
+        droppedFrames: s.droppedFrames,
+        currentFps: s.currentFps,
+        currentBitrateKbps: s.currentBitrateKbps,
+        estimatedSizeBytes: s.estimatedSizeBytes,
+        outputFilePath: s.outputFilePath,
+      );
     });
     _engine.stateStream.listen((st) {
       currentState = st;
@@ -154,7 +168,7 @@ class MainViewModel extends ChangeNotifier {
 
   void _startWindowsHotkeyPolling() {
     _hotkeyTimer?.cancel();
-    _hotkeyTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+    _hotkeyTimer = Timer.periodic(const Duration(milliseconds: 120), (_) {
       final bridge = WindowsNativeBridge.instance;
 
       final recDown = _isShortcutDown(
@@ -688,6 +702,9 @@ class MainViewModel extends ChangeNotifier {
   void dispose() {
     _hotkeyTimer?.cancel();
     _saveDebounceTimer?.cancel();
+    sysVuNotifier.dispose();
+    micVuNotifier.dispose();
+    statsNotifier.dispose();
     _engine.dispose();
     LocalizationService.instance.removeListener(_onLanguageChanged);
     super.dispose();

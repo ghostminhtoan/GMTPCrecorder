@@ -17,6 +17,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
+  // Ensure all child processes (e.g., ffmpeg.exe) are terminated automatically
+  // by the Windows kernel when this process exits or during OS shutdown.
+  HANDLE job = ::CreateJobObjectW(nullptr, nullptr);
+  if (job != nullptr) {
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION jeli{};
+    jeli.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    ::SetInformationJobObject(job, JobObjectExtendedLimitInformation, &jeli,
+                              sizeof(jeli));
+    ::AssignProcessToJobObject(job, ::GetCurrentProcess());
+  }
+
   flutter::DartProject project(L"data");
 
   std::vector<std::string> command_line_arguments =
