@@ -551,6 +551,41 @@ class MainScreen extends StatelessWidget {
                 onChanged: (v) =>
                     vm.updateConfig(() => c.recordMicrophone = v),
               ),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<AudioDeviceInfo>(
+                      initialValue: vm.availableMicrophoneDevices
+                              .contains(vm.selectedMicrophoneDevice)
+                          ? vm.selectedMicrophoneDevice
+                          : null,
+                      isExpanded: true,
+                      decoration: const InputDecoration(isDense: true),
+                      items: vm.availableMicrophoneDevices
+                          .map((d) => DropdownMenuItem(
+                              value: d,
+                              child: Text(d.name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12))))
+                          .toList(),
+                      onChanged: (d) {
+                        if (d != null) {
+                          vm.updateConfig(() {
+                            vm.selectedMicrophoneDevice = d;
+                            c.selectedMicrophoneDeviceId = d.id;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: vm.refreshAudioDevices,
+                    icon: const Icon(Icons.refresh,
+                        size: 18, color: GmtpcTheme.cyanNeon),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
               _vuMeterBar(vm.micAudioLevel, GmtpcTheme.emeraldGreen),
               _sliderLabel(
                   'Vol (%)',

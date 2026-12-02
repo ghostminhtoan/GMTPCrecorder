@@ -168,18 +168,27 @@ class WindowsNativeBridge {
   }
 
   Future<List<String>> enumerateWebcams(String ffmpegPath) async {
+    return _enumerateDshowDevices(ffmpegPath, 'video');
+  }
+
+  Future<List<String>> enumerateMicrophones(String ffmpegPath) async {
+    return _enumerateDshowDevices(ffmpegPath, 'audio');
+  }
+
+  Future<List<String>> _enumerateDshowDevices(
+      String ffmpegPath, String mediaType) async {
     if (!Platform.isWindows) return const [];
     try {
       final res = await Process.run(
         ffmpegPath,
-        ['-list_devices', 'true', '-f', 'dshow', '-i', 'dummy'],
+        ['-hide_banner', '-list_devices', 'true', '-f', 'dshow', '-i', 'dummy'],
       );
       final output = '${res.stdout}\n${res.stderr}';
       final devices = <String>[];
-      final regex = RegExp(r'"([^"]+)"\s+\(video\)');
+      final regex = RegExp('"([^"]+)"\\s+\\($mediaType\\)');
       for (final m in regex.allMatches(output)) {
         final name = m.group(1);
-        if (name != null && name.isNotEmpty) {
+        if (name != null && name.isNotEmpty && !devices.contains(name)) {
           devices.add(name);
         }
       }

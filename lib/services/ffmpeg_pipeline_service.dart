@@ -9,12 +9,21 @@ class FFmpegPipelineService {
   String resolveFFmpegPath() {
     if (!Platform.isWindows) return 'ffmpeg';
     final exeDir = File(Platform.resolvedExecutable).parent.path;
-    final candidates = [
+    final candidates = <String>[
       '$exeDir\\ffmpeg.exe',
       '${Directory.current.path}\\ffmpeg.exe',
       '${Directory.current.path}\\dist\\windows\\ffmpeg.exe',
-      '${Directory.current.path}\\..\\record video NET AVALONIA\\dist\\windows\\ffmpeg.exe',
     ];
+
+    var dir = Directory.current;
+    for (var i = 0; i < 5; i++) {
+      candidates.add('${dir.path}\\ffmpeg.exe');
+      candidates.add('${dir.path}\\record video NET AVALONIA\\dist\\windows\\ffmpeg.exe');
+      final parent = dir.parent;
+      if (parent.path == dir.path) break;
+      dir = parent;
+    }
+
     for (final path in candidates) {
       if (File(path).existsSync()) return path;
     }
@@ -24,6 +33,37 @@ class FFmpegPipelineService {
       if (File(vibePath).existsSync()) return vibePath;
     }
     return 'ffmpeg';
+  }
+
+  List<String> buildMicCaptureArgs(
+    RecordingConfig cfg,
+    String micDeviceName,
+    String tempMicWavOutput,
+  ) {
+    final filters = <String>[];
+    if (cfg.micHighPassFilter) {
+      filters.add('highpass=f=80');
+    }
+    final vol = (cfg.microphoneVolume / 100.0).clamp(0.0, 2.0);
+    filters.add('volume=${vol.toStringAsFixed(2)}');
+    if (cfg.micGainDb.abs() > 0.1) {
+      filters.add('volume=${cfg.micGainDb.toStringAsFixed(1)}dB');
+    }
+
+    return <String>[
+      '-y',
+      '-hide_banner',
+      '-f',
+      'dshow',
+      '-i',
+      'audio=$micDeviceName',
+      '-ac',
+      '2',
+      '-ar',
+      '48000',
+      if (filters.isNotEmpty) ...['-af', filters.join(',')],
+      tempMicWavOutput,
+    ];
   }
 
   List<String> buildVideoCaptureArgs(

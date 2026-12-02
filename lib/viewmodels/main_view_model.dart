@@ -59,7 +59,8 @@ class MainViewModel extends ChangeNotifier {
   bool isUpdateAvailable = false;
   double updateProgressPercent = 0.0;
   String updateProgressText = '';
-  String updateStatusMessage = 'Nhấn Kiểm tra bản mới để kiểm tra GitHub Release.';
+  String updateStatusMessage =
+      'Nhấn Kiểm tra bản mới để kiểm tra GitHub Release.';
   String remoteReleaseTag = 'release';
   String remoteReleaseDate = 'Chưa kiểm tra';
   String remoteFileSize = 'Chưa rõ';
@@ -73,8 +74,9 @@ class MainViewModel extends ChangeNotifier {
   bool _pauseKeyWasDown = false;
   bool _miniBarKeyWasDown = false;
 
-  String get platformBadge =>
-      Platform.isWindows ? 'WINDOWS DESKTOP' : (Platform.isAndroid ? 'ANDROID' : 'MULTI-OS');
+  String get platformBadge => Platform.isWindows
+      ? 'WINDOWS DESKTOP'
+      : (Platform.isAndroid ? 'ANDROID' : 'MULTI-OS');
 
   String get elapsedTimeString => stats.formattedTime;
   String get fileSizeString => stats.formattedSize;
@@ -91,12 +93,13 @@ class MainViewModel extends ChangeNotifier {
 
   Future<void> _initAsync() async {
     await _resolveDefaultOutputDirectory();
-    refreshAudioDevices();
+    await refreshAudioDevices();
     if (Platform.isWindows) {
       refreshWindows();
       unawaited(refreshWebcams());
-      nvencAvailable = await WindowsNativeBridge.instance
-          .detectNvenc(_engine.pipelineService.resolveFFmpegPath());
+      nvencAvailable = await WindowsNativeBridge.instance.detectNvenc(
+        _engine.pipelineService.resolveFFmpegPath(),
+      );
       _startWindowsHotkeyPolling();
     }
 
@@ -129,7 +132,8 @@ class MainViewModel extends ChangeNotifier {
       final exeDir = File(Platform.resolvedExecutable).parent.path;
       config.outputDirectory = '$exeDir\\Recordings';
     } else if (Platform.isAndroid) {
-      final dir = await getExternalStorageDirectory() ??
+      final dir =
+          await getExternalStorageDirectory() ??
           await getApplicationDocumentsDirectory();
       config.outputDirectory = '${dir.path}/Recordings';
     } else {
@@ -306,15 +310,16 @@ class MainViewModel extends ChangeNotifier {
 
   Future<void> refreshWebcams() async {
     if (!Platform.isWindows) return;
-    webcamList = await WindowsNativeBridge.instance
-        .enumerateWebcams(_engine.pipelineService.resolveFFmpegPath());
+    webcamList = await WindowsNativeBridge.instance.enumerateWebcams(
+      _engine.pipelineService.resolveFFmpegPath(),
+    );
     if (webcamList.isNotEmpty && config.webcamDeviceName.isEmpty) {
       config.webcamDeviceName = webcamList.first;
     }
     notifyListeners();
   }
 
-  void refreshAudioDevices() {
+  Future<void> refreshAudioDevices() async {
     availableSpeakerDevices = [
       const AudioDeviceInfo(
         id: 'default',
@@ -323,16 +328,37 @@ class MainViewModel extends ChangeNotifier {
         flow: AudioDeviceFlow.render,
       ),
     ];
-    availableMicrophoneDevices = [
-      const AudioDeviceInfo(
-        id: 'default',
-        name: 'Default Microphone (Mic mặc định)',
-        isDefault: true,
-        flow: AudioDeviceFlow.capture,
-      ),
-    ];
+
+    final mics = <AudioDeviceInfo>[];
+    if (Platform.isWindows) {
+      final found = await WindowsNativeBridge.instance.enumerateMicrophones(
+        _engine.pipelineService.resolveFFmpegPath(),
+      );
+      for (var i = 0; i < found.length; i++) {
+        mics.add(
+          AudioDeviceInfo(
+            id: found[i],
+            name: found[i],
+            isDefault: i == 0,
+            flow: AudioDeviceFlow.capture,
+          ),
+        );
+      }
+    }
+    if (mics.isEmpty) {
+      mics.add(
+        const AudioDeviceInfo(
+          id: 'default',
+          name: 'Default Microphone (Mic mặc định)',
+          isDefault: true,
+          flow: AudioDeviceFlow.capture,
+        ),
+      );
+    }
+    availableMicrophoneDevices = mics;
     selectedSpeakerDevice = availableSpeakerDevices.first;
     selectedMicrophoneDevice = availableMicrophoneDevices.first;
+    config.selectedMicrophoneDeviceId = selectedMicrophoneDevice!.id;
     notifyListeners();
   }
 
@@ -346,13 +372,16 @@ class MainViewModel extends ChangeNotifier {
         ].request();
       }
       if (Platform.isWindows) {
-        WindowsNativeBridge.instance
-            .setStealthMode(config.excludeMiniBarFromCapture);
+        WindowsNativeBridge.instance.setStealthMode(
+          config.excludeMiniBarFromCapture,
+        );
       }
       final ok = await _engine.startRecording(config);
       statusMessage = ok
-          ? LocalizationService.instance
-              .tr('Đang quay màn hình & âm thanh...', 'Recording started...')
+          ? LocalizationService.instance.tr(
+              'Đang quay màn hình & âm thanh...',
+              'Recording started...',
+            )
           : LocalizationService.instance.tr(
               'Không thể khởi chạy quay (kiểm tra FFmpeg hoặc quyền màn hình).',
               'Failed to start recording.',
@@ -360,7 +389,8 @@ class MainViewModel extends ChangeNotifier {
     } else if (currentState == RecordingState.recording ||
         currentState == RecordingState.paused) {
       final saved = await _engine.stopRecording();
-      statusMessage = '${LocalizationService.instance.getText('SavedTo')}: $saved';
+      statusMessage =
+          '${LocalizationService.instance.getText('SavedTo')}: $saved';
     }
     notifyListeners();
   }
@@ -399,8 +429,10 @@ class MainViewModel extends ChangeNotifier {
 
   Future<void> copyCommandToClipboard() async {
     await Clipboard.setData(ClipboardData(text: commandLinePreview));
-    statusMessage = LocalizationService.instance
-        .tr('Đã chép lệnh Pipeline vào Clipboard!', 'Pipeline command copied!');
+    statusMessage = LocalizationService.instance.tr(
+      'Đã chép lệnh Pipeline vào Clipboard!',
+      'Pipeline command copied!',
+    );
     notifyListeners();
   }
 

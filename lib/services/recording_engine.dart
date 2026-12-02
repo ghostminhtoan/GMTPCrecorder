@@ -27,6 +27,7 @@ class RecordingEngine {
   RecordingState get state => _state;
 
   Process? _ffmpegProcess;
+  Process? _micProcess;
   Timer? _clockTimer;
   Timer? _vuTimer;
   Timer? _autoStopTimer;
@@ -35,6 +36,7 @@ class RecordingEngine {
   DateTime? _pauseStartedAt;
 
   String _currentTempVideo = '';
+  String _currentTempMic = '';
   String _currentFinalOutput = '';
   RecordingConfig? _activeConfig;
   final RecordingStats _stats = RecordingStats();
@@ -80,6 +82,7 @@ class RecordingEngine {
 
     _currentFinalOutput = '${outDir.path}$sep$baseName.$ext';
     _currentTempVideo = '${outDir.path}${sep}temp_video_$stamp.mkv';
+    _currentTempMic = '${outDir.path}${sep}temp_mic_$stamp.wav';
 
     _stats
       ..elapsedTime = Duration.zero
@@ -134,6 +137,30 @@ class RecordingEngine {
       }
 
       _attachFFmpegStatsListener(_ffmpegProcess!);
+
+      // Start Windows Microphone capture via FFmpeg DirectShow
+      if (cfg.recordMicrophone) {
+        var micName = cfg.selectedMicrophoneDeviceId;
+        if (micName.isEmpty || micName == 'default') {
+          final mics = await WindowsNativeBridge.instance
+              .enumerateMicrophones(ffmpeg);
+          if (mics.isNotEmpty) {
+            micName = mics.first;
+          }
+        }
+        if (micName.isNotEmpty && micName != 'default') {
+          try {
+            final micArgs = pipelineService.buildMicCaptureArgs(
+              cfg,
+              micName,
+              _currentTempMic,
+            );
+            _micProcess = await Process.start(ffmpeg, micArgs);
+          } catch (_) {
+            _micProcess = null;
+          }
+        }
+      }
     }
 
     _setState(RecordingState.recording);
@@ -237,11 +264,26 @@ class RecordingEngine {
         _ffmpegProcess = null;
       }
 
+      final micProc = _micProcess;
+      if (micProc != null) {
+        try {
+          micProc.stdin.writeln('q');
+          await micProc.stdin.flush();
+          await micProc.exitCode.timeout(const Duration(seconds: 6));
+        } catch (_) {
+          micProc.kill(ProcessSignal.sigkill);
+        }
+        _micProcess = null;
+      }
+
       if (_activeConfig != null && File(_currentTempVideo).existsSync()) {
         final ffmpeg = pipelineService.resolveFFmpegPath();
+        final hasMicFile = File(_currentTempMic).existsSync() &&
+            File(_currentTempMic).lengthSync() > 44;
         final muxArgs = pipelineService.buildMuxArgs(
           cfg: _activeConfig!,
           tempVideoPath: _currentTempVideo,
+          micWavPath: hasMicFile ? _currentTempMic : null,
           finalOutputPath: _currentFinalOutput,
         );
         final res = await Process.run(ffmpeg, muxArgs);
@@ -249,6 +291,11 @@ class RecordingEngine {
           try {
             File(_currentTempVideo).deleteSync();
           } catch (_) {}
+          if (hasMicFile) {
+            try {
+              File(_currentTempMic).deleteSync();
+            } catch (_) {}
+          }
         } else {
           // Rescue fallback: keep temp MKV as final
           _currentFinalOutput = _currentTempVideo;
