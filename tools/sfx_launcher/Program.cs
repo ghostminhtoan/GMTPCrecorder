@@ -47,12 +47,16 @@ internal static class Program
             Directory.Move(tempDir, extractDir);
         }
 
+        var launcherDir = Path.GetDirectoryName(Environment.ProcessPath)
+            ?? Environment.CurrentDirectory;
+
         var psi = new ProcessStartInfo
         {
             FileName = exePath,
             WorkingDirectory = extractDir,
             UseShellExecute = false
         };
+        psi.Environment["GMTPC_PORTABLE_ROOT"] = launcherDir;
         foreach (var arg in args)
         {
             psi.ArgumentList.Add(arg);

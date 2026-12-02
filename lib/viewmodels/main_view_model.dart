@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -11,6 +10,7 @@ import '../core/localization/localization_service.dart';
 import '../models/enums.dart';
 import '../models/recording_config.dart';
 import '../services/android_native_bridge.dart';
+import '../services/app_settings_service.dart';
 import '../services/auto_update_service.dart';
 import '../services/recording_engine.dart';
 import '../services/soundboard_synthesizer.dart';
@@ -70,6 +70,7 @@ class MainViewModel extends ChangeNotifier {
   bool nvencAvailable = false;
 
   Timer? _hotkeyTimer;
+  Timer? _saveDebounceTimer;
   bool _recordKeyWasDown = false;
   bool _pauseKeyWasDown = false;
   bool _miniBarKeyWasDown = false;
@@ -93,6 +94,10 @@ class MainViewModel extends ChangeNotifier {
 
   Future<void> _initAsync() async {
     await _resolveDefaultOutputDirectory();
+    await AppSettingsService.loadInto(
+      config,
+      onExtraLoaded: (mini) => autoShowMiniBar = mini,
+    );
     await refreshAudioDevices();
     if (Platform.isWindows) {
       refreshWindows();
@@ -123,23 +128,28 @@ class MainViewModel extends ChangeNotifier {
       notifyListeners();
     });
 
-    LocalizationService.instance.addListener(notifyListeners);
+    LocalizationService.instance.addListener(_onLanguageChanged);
     notifyListeners();
   }
 
+  void _onLanguageChanged() {
+    _scheduleSaveSettings();
+    notifyListeners();
+  }
+
+  void _scheduleSaveSettings() {
+    _saveDebounceTimer?.cancel();
+    _saveDebounceTimer = Timer(const Duration(milliseconds: 350), () {
+      unawaited(
+        AppSettingsService.save(config, autoShowMiniBar: autoShowMiniBar),
+      );
+    });
+  }
+
   Future<void> _resolveDefaultOutputDirectory() async {
-    if (Platform.isWindows) {
-      final exeDir = File(Platform.resolvedExecutable).parent.path;
-      config.outputDirectory = '$exeDir\\Recordings';
-    } else if (Platform.isAndroid) {
-      final dir =
-          await getExternalStorageDirectory() ??
-          await getApplicationDocumentsDirectory();
-      config.outputDirectory = '${dir.path}/Recordings';
-    } else {
-      final dir = await getApplicationDocumentsDirectory();
-      config.outputDirectory = '${dir.path}/Recordings';
-    }
+    await AppSettingsService.ensurePortableDir();
+    final recDir = await AppSettingsService.ensureRecordingsDir();
+    config.outputDirectory = recDir.path;
   }
 
   void _startWindowsHotkeyPolling() {
@@ -203,6 +213,7 @@ class MainViewModel extends ChangeNotifier {
   void selectProfile(QualityProfile profile) {
     selectedProfile = profile;
     _applyProfile(profile);
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -223,6 +234,7 @@ class MainViewModel extends ChangeNotifier {
 
   void updateConfig(VoidCallback mutator) {
     mutator();
+    _scheduleSaveSettings();
     notifyListeners();
   }
 
@@ -675,8 +687,9 @@ class MainViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _hotkeyTimer?.cancel();
+    _saveDebounceTimer?.cancel();
     _engine.dispose();
-    LocalizationService.instance.removeListener(notifyListeners);
+    LocalizationService.instance.removeListener(_onLanguageChanged);
     super.dispose();
   }
 }

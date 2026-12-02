@@ -80,9 +80,14 @@ class RecordingEngine {
     final ext = Platform.isAndroid ? 'mp4' : cfg.format.name;
     final sep = Platform.pathSeparator;
 
-    _currentFinalOutput = '${outDir.path}$sep$baseName.$ext';
-    _currentTempVideo = '${outDir.path}${sep}temp_video_$stamp.mkv';
-    _currentTempMic = '${outDir.path}${sep}temp_mic_$stamp.wav';
+    final sessionDir = Directory('${outDir.path}$sep$baseName');
+    if (!sessionDir.existsSync()) {
+      sessionDir.createSync(recursive: true);
+    }
+
+    _currentFinalOutput = '${sessionDir.path}$sep$baseName.$ext';
+    _currentTempVideo = '${sessionDir.path}${sep}temp_video_$stamp.mkv';
+    _currentTempMic = '${sessionDir.path}$sep${baseName}_Track_Microphone.wav';
 
     _stats
       ..elapsedTime = Duration.zero
@@ -291,11 +296,6 @@ class RecordingEngine {
           try {
             File(_currentTempVideo).deleteSync();
           } catch (_) {}
-          if (hasMicFile) {
-            try {
-              File(_currentTempMic).deleteSync();
-            } catch (_) {}
-          }
         } else {
           // Rescue fallback: keep temp MKV as final
           _currentFinalOutput = _currentTempVideo;
