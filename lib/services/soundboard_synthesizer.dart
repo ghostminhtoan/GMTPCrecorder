@@ -26,7 +26,42 @@ class SoundboardSynthesizer {
 
   /// Wraps stereo 32-bit float PCM into a standard 16-bit PCM WAV byte buffer.
   static Uint8List generateWavBytes(SoundFxType type) {
-    final floats = generateStereoFloat(type);
+    return _encodeStereoWav(generateStereoFloat(type));
+  }
+
+  static Uint8List beepStartRecord() =>
+      _generateToneSequenceWav([(880.0, 0.08), (1320.0, 0.11)]);
+
+  static Uint8List beepStopRecord() =>
+      _generateToneSequenceWav([(1046.50, 0.08), (523.25, 0.14)]);
+
+  static Uint8List beepPause() =>
+      _generateToneSequenceWav([(660.0, 0.07), (550.0, 0.08)]);
+
+  static Uint8List beepResume() =>
+      _generateToneSequenceWav([(784.0, 0.07), (1174.66, 0.10)]);
+
+  static Uint8List _generateToneSequenceWav(
+      List<(double freq, double durSec)> tones) {
+    final totalFrames =
+        tones.fold<int>(0, (sum, t) => sum + (t.$2 * sampleRate).round());
+    final out = Float32List(totalFrames * 2);
+    var cursor = 0;
+    for (final (freq, dur) in tones) {
+      final nFrames = (dur * sampleRate).round();
+      for (var i = 0; i < nFrames; i++) {
+        final t = i / sampleRate;
+        final env = math.sin(i / nFrames * math.pi);
+        final s = math.sin(2 * math.pi * freq * t) * env * 0.35;
+        out[(cursor + i) * 2] = s;
+        out[(cursor + i) * 2 + 1] = s;
+      }
+      cursor += nFrames;
+    }
+    return _encodeStereoWav(out);
+  }
+
+  static Uint8List _encodeStereoWav(Float32List floats) {
     const channels = 2;
     const bitsPerSample = 16;
     final dataSize = floats.length * 2;

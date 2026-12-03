@@ -1,0 +1,5 @@
+#define IDR_PAYLOAD_ZIP 101
+#define IDI_APP_ICON 102
+
+IDI_APP_ICON ICON "..\\..\\windows\\runner\\resources\\app_icon.ico"
+IDR_PAYLOAD_ZIP RCDATA "payload.zip"

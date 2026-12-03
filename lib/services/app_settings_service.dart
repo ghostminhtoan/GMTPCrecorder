@@ -133,6 +133,12 @@ class AppSettingsService {
       cfg.micAntiFeedback =
           (map['micAntiFeedback'] as bool?) ?? cfg.micAntiFeedback;
 
+      cfg.autoCompressAfterRecord =
+          (map['autoCompressAfterRecord'] as bool?) ??
+              cfg.autoCompressAfterRecord;
+      cfg.targetFileSizeMb =
+          (map['targetFileSizeMb'] as num?)?.toDouble() ?? cfg.targetFileSizeMb;
+
       final lang = map['language'] as String?;
       if (lang == 'en') {
         LocalizationService.instance.setLanguage(LanguageMode.english);
@@ -205,6 +211,8 @@ class AppSettingsService {
         'micEcho': cfg.micEcho,
         'micReverb': cfg.micReverb,
         'micAntiFeedback': cfg.micAntiFeedback,
+        'autoCompressAfterRecord': cfg.autoCompressAfterRecord,
+        'targetFileSizeMb': cfg.targetFileSizeMb,
       };
 
       await tmp.writeAsString(const JsonEncoder.withIndent('  ').convert(data));

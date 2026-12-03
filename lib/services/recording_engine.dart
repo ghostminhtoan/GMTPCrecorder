@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../models/enums.dart';
 import '../models/recording_config.dart';
 import 'android_native_bridge.dart';
 import 'ffmpeg_pipeline_service.dart';
+import 'soundboard_synthesizer.dart';
 import 'windows_native_bridge.dart';
 
 class RecordingEngine {
@@ -170,9 +172,7 @@ class RecordingEngine {
     _pausedAccumulated = Duration.zero;
     _pauseStartedAt = null;
 
-    if (Platform.isWindows) {
-      WindowsNativeBridge.instance.playBeep(880, 90);
-    }
+    _playFeedbackTone(SoundboardSynthesizer.beepStartRecord());
 
     _clockTimer?.cancel();
     _clockTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
@@ -223,9 +223,8 @@ class RecordingEngine {
     _pauseStartedAt = DateTime.now();
     if (Platform.isAndroid) {
       await AndroidNativeBridge.instance.pauseRecording();
-    } else {
-      WindowsNativeBridge.instance.playBeep(660, 70);
     }
+    _playFeedbackTone(SoundboardSynthesizer.beepPause());
     _setState(RecordingState.paused);
   }
 
@@ -237,9 +236,8 @@ class RecordingEngine {
     }
     if (Platform.isAndroid) {
       await AndroidNativeBridge.instance.resumeRecording();
-    } else {
-      WindowsNativeBridge.instance.playBeep(990, 70);
     }
+    _playFeedbackTone(SoundboardSynthesizer.beepResume());
     _setState(RecordingState.recording);
   }
 
@@ -247,6 +245,7 @@ class RecordingEngine {
     if (_state == RecordingState.idle || _state == RecordingState.finalizing) {
       return _currentFinalOutput;
     }
+    _playFeedbackTone(SoundboardSynthesizer.beepStopRecord());
     _setState(RecordingState.finalizing);
     _clockTimer?.cancel();
     _autoStopTimer?.cancel();
@@ -254,51 +253,87 @@ class RecordingEngine {
     if (Platform.isAndroid) {
       await AndroidNativeBridge.instance.stopRecording();
     } else {
-      final proc = _ffmpegProcess;
-      if (proc != null) {
+      Future<void> stopProc(Process? proc) async {
+        if (proc == null) return;
         try {
           proc.stdin.writeln('q');
           await proc.stdin.flush();
-          await proc.exitCode.timeout(const Duration(seconds: 15));
+          await proc.exitCode.timeout(const Duration(seconds: 4));
         } catch (_) {
           proc.kill(ProcessSignal.sigkill);
         }
-        _ffmpegProcess = null;
       }
 
-      final micProc = _micProcess;
-      if (micProc != null) {
-        try {
-          micProc.stdin.writeln('q');
-          await micProc.stdin.flush();
-          await micProc.exitCode.timeout(const Duration(seconds: 6));
-        } catch (_) {
-          micProc.kill(ProcessSignal.sigkill);
-        }
-        _micProcess = null;
-      }
+      await Future.wait([
+        stopProc(_ffmpegProcess),
+        stopProc(_micProcess),
+      ]);
+      _ffmpegProcess = null;
+      _micProcess = null;
 
       if (_activeConfig != null && File(_currentTempVideo).existsSync()) {
+        final cfg = _activeConfig!;
         final ffmpeg = pipelineService.resolveFFmpegPath();
         final hasMicFile = File(_currentTempMic).existsSync() &&
             File(_currentTempMic).lengthSync() > 44;
-        final muxArgs = pipelineService.buildMuxArgs(
-          cfg: _activeConfig!,
-          tempVideoPath: _currentTempVideo,
-          micWavPath: hasMicFile ? _currentTempMic : null,
-          finalOutputPath: _currentFinalOutput,
-        );
-        final res = await Process.run(ffmpeg, muxArgs);
-        if (res.exitCode == 0 && File(_currentFinalOutput).existsSync()) {
+
+        if (cfg.format == ContainerFormat.mkv && !hasMicFile) {
+          // Instant rename for MKV without separate audio track
           try {
-            File(_currentTempVideo).deleteSync();
-          } catch (_) {}
+            if (File(_currentFinalOutput).existsSync()) {
+              File(_currentFinalOutput).deleteSync();
+            }
+            File(_currentTempVideo).renameSync(_currentFinalOutput);
+          } catch (_) {
+            _currentFinalOutput = _currentTempVideo;
+          }
         } else {
-          // Rescue fallback: keep temp MKV as final
-          _currentFinalOutput = _currentTempVideo;
+          final muxArgs = pipelineService.buildMuxArgs(
+            cfg: cfg,
+            tempVideoPath: _currentTempVideo,
+            micWavPath: hasMicFile ? _currentTempMic : null,
+            finalOutputPath: _currentFinalOutput,
+          );
+          final res = await Process.run(ffmpeg, muxArgs);
+          if (res.exitCode == 0 && File(_currentFinalOutput).existsSync()) {
+            try {
+              File(_currentTempVideo).deleteSync();
+            } catch (_) {}
+          } else {
+            _currentFinalOutput = _currentTempVideo;
+          }
+        }
+
+        // Auto-compress to target size (e.g. 25MB Messenger / 8MB Discord)
+        if (cfg.autoCompressAfterRecord &&
+            File(_currentFinalOutput).existsSync()) {
+          final targetBytes =
+              (cfg.targetFileSizeMb * 1024 * 1024).round();
+          final currentBytes = File(_currentFinalOutput).lengthSync();
+          if (currentBytes > targetBytes) {
+            final sep = Platform.pathSeparator;
+            final dir = File(_currentFinalOutput).parent.path;
+            final nameNoExt = File(_currentFinalOutput)
+                .uri
+                .pathSegments
+                .last
+                .replaceAll(RegExp(r'\.[^.]+$'), '');
+            final compressedOut =
+                '$dir$sep${nameNoExt}_${cfg.targetFileSizeMb.round()}MB.mp4';
+            final durationSecs = _stats.elapsedTime.inMilliseconds / 1000.0;
+            final compArgs = pipelineService.buildCompressToTargetSizeArgs(
+              inputPath: _currentFinalOutput,
+              outputPath: compressedOut,
+              durationSeconds: durationSecs > 0 ? durationSecs : 5.0,
+              targetSizeMb: cfg.targetFileSizeMb,
+            );
+            final compRes = await Process.run(ffmpeg, compArgs);
+            if (compRes.exitCode == 0 && File(compressedOut).existsSync()) {
+              _currentFinalOutput = compressedOut;
+            }
+          }
         }
       }
-      WindowsNativeBridge.instance.playBeep(520, 120);
     }
 
     _stats.outputFilePath = _currentFinalOutput;
@@ -308,6 +343,14 @@ class RecordingEngine {
     _statsController.add(_stats);
     _setState(RecordingState.idle);
     return _currentFinalOutput;
+  }
+
+  void _playFeedbackTone(Uint8List wavBytes) {
+    if (Platform.isWindows) {
+      WindowsNativeBridge.instance.playWavBytes(wavBytes);
+    } else if (Platform.isAndroid) {
+      unawaited(AndroidNativeBridge.instance.playWavBytes(wavBytes));
+    }
   }
 
   void _setState(RecordingState next) {

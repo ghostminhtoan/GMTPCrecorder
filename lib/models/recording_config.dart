@@ -163,6 +163,10 @@ class RecordingConfig {
 
   String customFileName;
 
+  // Auto-compress after recording (Messenger 25MB / Discord 8MB / Custom)
+  bool autoCompressAfterRecord;
+  double targetFileSizeMb;
+
   RecordingConfig({
     this.format = ContainerFormat.mp4,
     this.videoCodec = VideoCodecType.h264,
@@ -275,6 +279,8 @@ class RecordingConfig {
     this.miniBarVkCode = 0x37,
     this.miniBarKeyName = 'D7',
     this.customFileName = '',
+    this.autoCompressAfterRecord = false,
+    this.targetFileSizeMb = 25.0,
   });
 }
 

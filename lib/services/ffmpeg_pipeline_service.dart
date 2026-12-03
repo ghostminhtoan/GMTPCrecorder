@@ -263,7 +263,14 @@ class FFmpegPipelineService {
     String? micWavPath,
     required String finalOutputPath,
   }) {
-    final args = <String>['-y', '-hide_banner', '-i', tempVideoPath];
+    final args = <String>[
+      '-y',
+      '-hide_banner',
+      '-fflags',
+      '+genpts',
+      '-i',
+      tempVideoPath,
+    ];
     final hasSpk = speakerWavPath != null && File(speakerWavPath).existsSync();
     final hasMic = micWavPath != null && File(micWavPath).existsSync();
 
@@ -288,7 +295,7 @@ class FFmpegPipelineService {
         if (hasSpk) args.addAll(['-map', '1:a:0']);
         if (hasMic) args.addAll(['-map', hasSpk ? '2:a:0' : '1:a:0']);
       }
-      args.addAll(['-c:a', audioCodec, '-b:a', '192k']);
+      args.addAll(['-c:a', audioCodec, '-b:a', '192k', '-shortest']);
     }
 
     if (cfg.format == ContainerFormat.mp4) {
@@ -296,6 +303,45 @@ class FFmpegPipelineService {
     }
     args.add(finalOutputPath);
     return args;
+  }
+
+  List<String> buildCompressToTargetSizeArgs({
+    required String inputPath,
+    required String outputPath,
+    required double durationSeconds,
+    required double targetSizeMb,
+  }) {
+    final safeSecs = durationSeconds < 1.0 ? 1.0 : durationSeconds;
+    final targetBits = targetSizeMb * 1024.0 * 1024.0 * 8.0 * 0.92;
+    final totalKbps = targetBits / (safeSecs * 1000.0);
+    final audioKbps = targetSizeMb <= 10.0 ? 64 : 128;
+    final videoKbps = (totalKbps - audioKbps).round().clamp(120, 25000);
+
+    return <String>[
+      '-y',
+      '-hide_banner',
+      '-i',
+      inputPath,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'fast',
+      '-b:v',
+      '${videoKbps}k',
+      '-maxrate',
+      '${(videoKbps * 1.25).round()}k',
+      '-bufsize',
+      '${videoKbps * 2}k',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '${audioKbps}k',
+      '-movflags',
+      '+faststart',
+      outputPath,
+    ];
   }
 
   String _resolveEncoder(VideoCodecType codec, HwAccelType hw) {

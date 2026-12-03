@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/localization/localization_service.dart';
@@ -653,6 +653,62 @@ class MainScreen extends StatelessWidget {
                   0,
                   120,
                   (v) => vm.updateConfig(() => c.autoStopMinutes = v.round())),
+              const Divider(),
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  loc.tr(
+                    'Tự nén dung lượng sau khi quay (Messenger / Discord)',
+                    'Auto-Compress After Record (Target MB)',
+                  ),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, color: GmtpcTheme.amberGold),
+                ),
+                value: c.autoCompressAfterRecord,
+                onChanged: (v) =>
+                    vm.updateConfig(() => c.autoCompressAfterRecord = v),
+              ),
+              if (c.autoCompressAfterRecord) ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ActionChip(
+                      label: const Text('Discord (8 MB)',
+                          style: TextStyle(fontSize: 11)),
+                      onPressed: () =>
+                          vm.updateConfig(() => c.targetFileSizeMb = 8),
+                    ),
+                    ActionChip(
+                      label: const Text('Messenger (25 MB)',
+                          style: TextStyle(fontSize: 11)),
+                      onPressed: () =>
+                          vm.updateConfig(() => c.targetFileSizeMb = 25),
+                    ),
+                    ActionChip(
+                      label: const Text('50 MB',
+                          style: TextStyle(fontSize: 11)),
+                      onPressed: () =>
+                          vm.updateConfig(() => c.targetFileSizeMb = 50),
+                    ),
+                    ActionChip(
+                      label: const Text('100 MB',
+                          style: TextStyle(fontSize: 11)),
+                      onPressed: () =>
+                          vm.updateConfig(() => c.targetFileSizeMb = 100),
+                    ),
+                  ],
+                ),
+                _sliderLabel(
+                  loc.tr('Mục tiêu (MB)', 'Target (MB)'),
+                  c.targetFileSizeMb,
+                  2,
+                  200,
+                  (v) => vm.updateConfig(
+                      () => c.targetFileSizeMb = v.roundToDouble()),
+                ),
+              ],
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/localization/localization_service.dart';
@@ -391,11 +390,7 @@ class MainViewModel extends ChangeNotifier {
   Future<void> toggleStartStop() async {
     if (currentState == RecordingState.idle) {
       if (Platform.isAndroid) {
-        await [
-          Permission.microphone,
-          Permission.notification,
-          Permission.camera,
-        ].request();
+        await AndroidNativeBridge.instance.requestPermissions();
       }
       if (Platform.isWindows) {
         WindowsNativeBridge.instance.setStealthMode(

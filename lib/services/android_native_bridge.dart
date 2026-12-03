@@ -50,4 +50,9 @@ class AndroidNativeBridge {
     if (!Platform.isAndroid) return;
     await _channel.invokeMethod('playWavBytes', {'wavBytes': wavBytes});
   }
+
+  Future<void> requestPermissions() async {
+    if (!Platform.isAndroid) return;
+    await _channel.invokeMethod('requestPermissions');
+  }
 }

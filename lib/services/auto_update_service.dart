@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
-
 class UpdateCheckResult {
   final bool hasUpdate;
   final String tagName;
@@ -37,13 +35,12 @@ class AutoUpdateService {
       Platform.isWindows ? windowsDownloadUrl : gitHubReleaseWebUrl;
 
   Future<UpdateCheckResult> checkForUpdates() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
-      final resp = await http
-          .get(
-            Uri.parse(gitHubReleaseApiUrl),
-            headers: {'User-Agent': userAgent, 'Accept': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 15));
+      final req = await client.getUrl(Uri.parse(gitHubReleaseApiUrl));
+      req.headers.set(HttpHeaders.userAgentHeader, userAgent);
+      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      final resp = await req.close().timeout(const Duration(seconds: 15));
 
       String tagName = 'release';
       DateTime? remoteDate;
@@ -51,7 +48,8 @@ class AutoUpdateService {
       String downloadUrl = targetDownloadUrl;
 
       if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final body = await resp.transform(utf8.decoder).join();
+        final data = jsonDecode(body) as Map<String, dynamic>;
         tagName = (data['tag_name'] as String?) ?? 'release';
         final assets = (data['assets'] as List<dynamic>?) ?? const [];
         for (final raw in assets) {
@@ -90,6 +88,8 @@ class AutoUpdateService {
         downloadUrl: targetDownloadUrl,
         message: 'Không thể kết nối GitHub Release: $e',
       );
+    } finally {
+      client.close();
     }
   }
 
@@ -119,22 +119,23 @@ class AutoUpdateService {
     required String url,
     required void Function(double percent, String statusText) onProgress,
   }) async {
-    final client = http.Client();
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
-      final req = http.Request('GET', Uri.parse(url));
-      req.headers['User-Agent'] = userAgent;
-      final resp = await client.send(req);
+      final req = await client.getUrl(Uri.parse(url));
+      req.headers.set(HttpHeaders.userAgentHeader, userAgent);
+      final resp = await req.close();
       if (resp.statusCode != 200) return null;
 
-      final total = resp.contentLength ?? 0;
-      final tempDir = Directory('${Directory.systemTemp.path}\\GMTPC_AutoUpdate');
+      final total = resp.contentLength;
+      final tempDir =
+          Directory('${Directory.systemTemp.path}\\GMTPC_AutoUpdate');
       if (!tempDir.existsSync()) tempDir.createSync(recursive: true);
       final outPath = '${tempDir.path}\\$targetFileName';
       final sink = File(outPath).openWrite();
 
       var received = 0;
       final sw = Stopwatch()..start();
-      await for (final chunk in resp.stream) {
+      await for (final chunk in resp) {
         sink.add(chunk);
         received += chunk.length;
         if (total > 0) {
@@ -158,7 +159,8 @@ class AutoUpdateService {
   Future<void> applyWindowsUpdateAndRestart(String downloadedExePath) async {
     if (!Platform.isWindows) return;
     final currentExe = Platform.resolvedExecutable;
-    final batPath = '${Directory.systemTemp.path}\\GMTPC_AutoUpdate\\apply_update.bat';
+    final batPath =
+        '${Directory.systemTemp.path}\\GMTPC_AutoUpdate\\apply_update.bat';
     final batContent = '''
 @echo off
 timeout /t 2 /nobreak > nul

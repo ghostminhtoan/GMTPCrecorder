@@ -1,14 +1,18 @@
 package com.gmtpc.gmtpc_recorder
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.util.DisplayMetrics
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -59,6 +63,22 @@ class MainActivity : FlutterActivity() {
                         val bytes = call.argument<ByteArray>("wavBytes")
                         if (bytes != null && bytes.size > 44) {
                             playPcmFromWav(bytes)
+                        }
+                        result.success(true)
+                    }
+                    "requestPermissions" -> {
+                        val perms = mutableListOf(
+                            Manifest.permission.RECORD_AUDIO,
+                            Manifest.permission.CAMERA
+                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            perms.add(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        val missing = perms.filter {
+                            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+                        }
+                        if (missing.isNotEmpty()) {
+                            ActivityCompat.requestPermissions(this, missing.toTypedArray(), 9002)
                         }
                         result.success(true)
                     }
