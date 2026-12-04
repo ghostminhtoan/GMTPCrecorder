@@ -41,6 +41,9 @@ class MainViewModel extends ChangeNotifier {
   final ValueNotifier<double> micVuNotifier = ValueNotifier<double>(0.0);
   final ValueNotifier<RecordingStats> statsNotifier =
       ValueNotifier<RecordingStats>(RecordingStats());
+  final ValueNotifier<double?> convertProgressNotifier = ValueNotifier<double?>(
+    null,
+  );
 
   bool autoShowMiniBar = true;
   bool isMiniBarVisible = false;
@@ -139,6 +142,9 @@ class MainViewModel extends ChangeNotifier {
         isMiniBarVisible = false;
       }
       notifyListeners();
+    });
+    _engine.convertProgressStream.listen((p) {
+      convertProgressNotifier.value = p;
     });
 
     LocalizationService.instance.addListener(_onLanguageChanged);
@@ -345,14 +351,31 @@ class MainViewModel extends ChangeNotifier {
   }
 
   Future<void> refreshAudioDevices() async {
-    availableSpeakerDevices = [
-      const AudioDeviceInfo(
-        id: 'default',
-        name: 'Default System Output (Loa mặc định)',
-        isDefault: true,
-        flow: AudioDeviceFlow.render,
-      ),
-    ];
+    final speakers = <AudioDeviceInfo>[];
+    if (Platform.isWindows) {
+      final foundSpk = WindowsNativeBridge.instance.enumerateSpeakers();
+      for (var i = 0; i < foundSpk.length; i++) {
+        speakers.add(
+          AudioDeviceInfo(
+            id: foundSpk[i],
+            name: foundSpk[i],
+            isDefault: i == 0,
+            flow: AudioDeviceFlow.render,
+          ),
+        );
+      }
+    }
+    if (speakers.isEmpty) {
+      speakers.add(
+        const AudioDeviceInfo(
+          id: 'default',
+          name: 'Default System Output (Loa mặc định)',
+          isDefault: true,
+          flow: AudioDeviceFlow.render,
+        ),
+      );
+    }
+    availableSpeakerDevices = speakers;
 
     final mics = <AudioDeviceInfo>[];
     if (Platform.isWindows) {
@@ -381,8 +404,17 @@ class MainViewModel extends ChangeNotifier {
       );
     }
     availableMicrophoneDevices = mics;
-    selectedSpeakerDevice = availableSpeakerDevices.first;
-    selectedMicrophoneDevice = availableMicrophoneDevices.first;
+
+    selectedSpeakerDevice = availableSpeakerDevices.firstWhere(
+      (d) => d.id == config.selectedSpeakerDeviceId,
+      orElse: () => availableSpeakerDevices.first,
+    );
+    config.selectedSpeakerDeviceId = selectedSpeakerDevice!.id;
+
+    selectedMicrophoneDevice = availableMicrophoneDevices.firstWhere(
+      (d) => d.id == config.selectedMicrophoneDeviceId,
+      orElse: () => availableMicrophoneDevices.first,
+    );
     config.selectedMicrophoneDeviceId = selectedMicrophoneDevice!.id;
     notifyListeners();
   }
@@ -700,6 +732,7 @@ class MainViewModel extends ChangeNotifier {
     sysVuNotifier.dispose();
     micVuNotifier.dispose();
     statsNotifier.dispose();
+    convertProgressNotifier.dispose();
     _engine.dispose();
     LocalizationService.instance.removeListener(_onLanguageChanged);
     super.dispose();

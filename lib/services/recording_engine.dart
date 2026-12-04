@@ -20,10 +20,13 @@ class RecordingEngine {
       StreamController<(double, double)>.broadcast();
   final StreamController<RecordingState> _stateController =
       StreamController<RecordingState>.broadcast();
+  final StreamController<double?> _convertProgressController =
+      StreamController<double?>.broadcast();
 
   Stream<RecordingStats> get statsStream => _statsController.stream;
   Stream<(double sysLevel, double micLevel)> get vuStream => _vuController.stream;
   Stream<RecordingState> get stateStream => _stateController.stream;
+  Stream<double?> get convertProgressStream => _convertProgressController.stream;
 
   RecordingState _state = RecordingState.idle;
   RecordingState get state => _state;
@@ -332,11 +335,28 @@ class RecordingEngine {
               audioBitrateKbps: cfg.convertAudioBitrateKbps,
               audioSampleRate: cfg.convertAudioSampleRate,
               hwAccel: cfg.convertHwAccel,
+              resolutionPreset: cfg.convertResolutionPreset,
             );
-            final compRes = await Process.run(ffmpeg, compArgs);
-            if (compRes.exitCode == 0 && File(compressedOut).existsSync()) {
+            _convertProgressController.add(0.0);
+            final compProc = await Process.start(ffmpeg, compArgs);
+            final totalDur = durationSecs > 0 ? durationSecs : 5.0;
+            compProc.stderr.transform(utf8.decoder).listen((chunk) {
+              final m = RegExp(r'time=(\d+):(\d+):(\d+\.\d+)')
+                  .firstMatch(chunk);
+              if (m != null) {
+                final h = int.tryParse(m.group(1) ?? '0') ?? 0;
+                final min = int.tryParse(m.group(2) ?? '0') ?? 0;
+                final sec = double.tryParse(m.group(3) ?? '0') ?? 0.0;
+                final cur = h * 3600.0 + min * 60.0 + sec;
+                _convertProgressController
+                    .add((cur / totalDur).clamp(0.0, 0.99));
+              }
+            });
+            final exitCode = await compProc.exitCode;
+            if (exitCode == 0 && File(compressedOut).existsSync()) {
               _currentFinalOutput = compressedOut;
             }
+            _convertProgressController.add(null);
           }
         }
       }
@@ -382,5 +402,6 @@ class RecordingEngine {
     _statsController.close();
     _vuController.close();
     _stateController.close();
+    _convertProgressController.close();
   }
 }

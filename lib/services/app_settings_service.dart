@@ -109,6 +109,9 @@ class AppSettingsService {
           (map['recordMicrophone'] as bool?) ?? cfg.recordMicrophone;
       cfg.microphoneVolume =
           (map['microphoneVolume'] as num?)?.toInt() ?? cfg.microphoneVolume;
+      cfg.selectedSpeakerDeviceId =
+          (map['selectedSpeakerDeviceId'] as String?) ??
+              cfg.selectedSpeakerDeviceId;
       cfg.selectedMicrophoneDeviceId =
           (map['selectedMicrophoneDeviceId'] as String?) ??
               cfg.selectedMicrophoneDeviceId;
@@ -152,6 +155,8 @@ class AppSettingsService {
               cfg.convertAudioSampleRate;
       cfg.convertHwAccel = _enumByName(
           HwAccelType.values, map['convertHwAccel'], cfg.convertHwAccel);
+      cfg.convertResolutionPreset = _enumByName(OutputResolutionPreset.values,
+          map['convertResolutionPreset'], cfg.convertResolutionPreset);
 
       final lang = map['language'] as String?;
       if (lang == 'en') {
@@ -210,6 +215,7 @@ class AppSettingsService {
         'systemAudioVolume': cfg.systemAudioVolume,
         'recordMicrophone': cfg.recordMicrophone,
         'microphoneVolume': cfg.microphoneVolume,
+        'selectedSpeakerDeviceId': cfg.selectedSpeakerDeviceId,
         'selectedMicrophoneDeviceId': cfg.selectedMicrophoneDeviceId,
         'speakerAutoDucking': cfg.speakerAutoDucking,
         'speakerTrack1': cfg.speakerTrack1,
@@ -233,6 +239,7 @@ class AppSettingsService {
         'convertAudioBitrateKbps': cfg.convertAudioBitrateKbps,
         'convertAudioSampleRate': cfg.convertAudioSampleRate,
         'convertHwAccel': cfg.convertHwAccel.name,
+        'convertResolutionPreset': cfg.convertResolutionPreset.name,
       };
 
       await tmp.writeAsString(const JsonEncoder.withIndent('  ').convert(data));

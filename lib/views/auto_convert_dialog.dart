@@ -216,6 +216,31 @@ class _AutoConvertDialogState extends State<AutoConvertDialog> {
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<OutputResolutionPreset>(
+                initialValue: c.convertResolutionPreset,
+                decoration: InputDecoration(
+                  isDense: true,
+                  labelText: loc.tr('Độ phân giải (Resolution)', 'Resolution'),
+                ),
+                items: OutputResolutionPreset.values
+                    .where((e) => e != OutputResolutionPreset.custom)
+                    .map((e) => DropdownMenuItem(
+                          value: e,
+                          child: Text(
+                            e == OutputResolutionPreset.sameAsBase
+                                ? loc.tr('Mặc định (Giữ nguyên gốc)',
+                                    'Default (Original)')
+                                : e.name.replaceFirst('res', '').toUpperCase(),
+                          ),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    vm.updateConfig(() => c.convertResolutionPreset = v);
+                  }
+                },
+              ),
               const Divider(height: 24),
               // Audio Options
               Text(

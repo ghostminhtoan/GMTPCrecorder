@@ -54,6 +54,55 @@ class MainScreen extends StatelessWidget {
               ],
             ),
             const FloatingMiniBarOverlay(),
+            ValueListenableBuilder<double?>(
+              valueListenable: vm.convertProgressNotifier,
+              builder: (_, progress, _) {
+                if (progress == null) return const SizedBox.shrink();
+                final pct = (progress * 100).round();
+                return Container(
+                  color: const Color(0xAA050811),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: GmtpcTheme.cardBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: GmtpcTheme.amberGold, width: 1.5),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 64,
+                            height: 64,
+                            child: CircularProgressIndicator(
+                              value: progress > 0 ? progress : null,
+                              strokeWidth: 5,
+                              color: GmtpcTheme.amberGold,
+                              backgroundColor: GmtpcTheme.border,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            loc.tr(
+                              'Đang convert video về ≤ ${vm.config.targetFileSizeMb.round()} MB... $pct%',
+                              'Converting video to ≤ ${vm.config.targetFileSizeMb.round()} MB... $pct%',
+                            ),
+                            style: const TextStyle(
+                              fontFamily: GmtpcTheme.monoFont,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: GmtpcTheme.amberGold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),
@@ -541,6 +590,41 @@ class MainScreen extends StatelessWidget {
                 onChanged: (v) =>
                     vm.updateConfig(() => c.recordSystemAudio = v),
               ),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<AudioDeviceInfo>(
+                      initialValue: vm.availableSpeakerDevices
+                              .contains(vm.selectedSpeakerDevice)
+                          ? vm.selectedSpeakerDevice
+                          : null,
+                      isExpanded: true,
+                      decoration: const InputDecoration(isDense: true),
+                      items: vm.availableSpeakerDevices
+                          .map((d) => DropdownMenuItem(
+                              value: d,
+                              child: Text(d.name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12))))
+                          .toList(),
+                      onChanged: (d) {
+                        if (d != null) {
+                          vm.updateConfig(() {
+                            vm.selectedSpeakerDevice = d;
+                            c.selectedSpeakerDeviceId = d.id;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: vm.refreshAudioDevices,
+                    icon: const Icon(Icons.refresh,
+                        size: 18, color: GmtpcTheme.cyanNeon),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
               ValueListenableBuilder<double>(
                 valueListenable: vm.sysVuNotifier,
                 builder: (_, level, _) =>

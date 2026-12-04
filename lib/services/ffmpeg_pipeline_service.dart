@@ -329,6 +329,7 @@ class FFmpegPipelineService {
     int audioBitrateKbps = 128,
     int audioSampleRate = 48000,
     HwAccelType hwAccel = HwAccelType.auto,
+    OutputResolutionPreset resolutionPreset = OutputResolutionPreset.sameAsBase,
   }) {
     final safeSecs = durationSeconds < 1.0 ? 1.0 : durationSeconds;
     final targetBits = targetSizeMb * 1024.0 * 1024.0 * 8.0 * 0.92;
@@ -337,12 +338,14 @@ class FFmpegPipelineService {
     final videoKbps = (totalKbps - safeAudioKbps).round().clamp(120, 25000);
     final vEnc = _resolveEncoder(videoCodec, hwAccel);
     final aEnc = audioCodec == AudioCodecType.aac ? 'aac' : 'libmp3lame';
+    final scaleExpr = _resolveScaleExpr(resolutionPreset);
 
     return <String>[
       '-y',
       '-hide_banner',
       '-i',
       inputPath,
+      if (scaleExpr != null) ...['-vf', scaleExpr],
       '-c:v',
       vEnc,
       if (!vEnc.contains('mf')) ...[
@@ -366,6 +369,21 @@ class FFmpegPipelineService {
       if (format == ContainerFormat.mp4) ...['-movflags', '+faststart'],
       outputPath,
     ];
+  }
+
+  String? _resolveScaleExpr(OutputResolutionPreset preset) {
+    return switch (preset) {
+      OutputResolutionPreset.sameAsBase ||
+      OutputResolutionPreset.custom =>
+        null,
+      OutputResolutionPreset.res4k => 'scale=3840:2160:flags=bicubic',
+      OutputResolutionPreset.res1440p => 'scale=2560:1440:flags=bicubic',
+      OutputResolutionPreset.res1080p => 'scale=1920:1080:flags=bicubic',
+      OutputResolutionPreset.res900p => 'scale=1600:900:flags=bicubic',
+      OutputResolutionPreset.res720p => 'scale=1280:720:flags=bicubic',
+      OutputResolutionPreset.res540p => 'scale=960:540:flags=bicubic',
+      OutputResolutionPreset.res480p => 'scale=854:480:flags=bicubic',
+    };
   }
 
   String _resolveEncoder(VideoCodecType codec, HwAccelType hw) {

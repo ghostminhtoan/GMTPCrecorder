@@ -46,6 +46,14 @@ typedef _PlaySoundWNative = Int32 Function(
 typedef _PlaySoundWDart = int Function(
     Pointer<Uint8> pszSound, int hmod, int fdwSound);
 
+typedef _WaveOutGetNumDevsNative = Uint32 Function();
+typedef _WaveOutGetNumDevsDart = int Function();
+
+typedef _WaveOutGetDevCapsWNative = Uint32 Function(
+    IntPtr uDeviceID, Pointer<Uint8> pwoc, Uint32 cbwoc);
+typedef _WaveOutGetDevCapsWDart = int Function(
+    int uDeviceID, Pointer<Uint8> pwoc, int cbwoc);
+
 class WindowsNativeBridge {
   WindowsNativeBridge._();
   static final WindowsNativeBridge instance = WindowsNativeBridge._();
@@ -165,6 +173,33 @@ class WindowsNativeBridge {
     _activeWavPtr = ptr;
     // SND_MEMORY (0x0004) | SND_ASYNC (0x0001) | SND_NODEFAULT (0x0002)
     playSound(ptr, 0, 0x0007);
+  }
+
+  List<String> enumerateSpeakers() {
+    if (!Platform.isWindows) return const [];
+    _ensureLoaded();
+    final getNum = _winmm!.lookupFunction<_WaveOutGetNumDevsNative,
+        _WaveOutGetNumDevsDart>('waveOutGetNumDevs');
+    final getCaps = _winmm!.lookupFunction<_WaveOutGetDevCapsWNative,
+        _WaveOutGetDevCapsWDart>('waveOutGetDevCapsW');
+    final count = getNum();
+    final devices = <String>[];
+    // WAVEOUTCAPSW struct size = 84 bytes, szPname starts at byte offset 8 (32 wchar_t)
+    const structSize = 84;
+    final buf = calloc<Uint8>(structSize);
+    try {
+      for (var i = 0; i < count; i++) {
+        if (getCaps(i, buf, structSize) == 0) {
+          final name = (buf + 8).cast<Utf16>().toDartString().trim();
+          if (name.isNotEmpty && !devices.contains(name)) {
+            devices.add(name);
+          }
+        }
+      }
+    } finally {
+      calloc.free(buf);
+    }
+    return devices;
   }
 
   Future<List<String>> enumerateWebcams(String ffmpegPath) async {

@@ -172,6 +172,7 @@ class RecordingConfig {
   int convertAudioBitrateKbps;
   int convertAudioSampleRate;
   HwAccelType convertHwAccel;
+  OutputResolutionPreset convertResolutionPreset;
 
   RecordingConfig({
     this.format = ContainerFormat.mp4,
@@ -293,6 +294,7 @@ class RecordingConfig {
     this.convertAudioBitrateKbps = 128,
     this.convertAudioSampleRate = 48000,
     this.convertHwAccel = HwAccelType.auto,
+    this.convertResolutionPreset = OutputResolutionPreset.sameAsBase,
   });
 }
 
