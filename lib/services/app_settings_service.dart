@@ -138,6 +138,20 @@ class AppSettingsService {
               cfg.autoCompressAfterRecord;
       cfg.targetFileSizeMb =
           (map['targetFileSizeMb'] as num?)?.toDouble() ?? cfg.targetFileSizeMb;
+      cfg.convertFormat = _enumByName(
+          ContainerFormat.values, map['convertFormat'], cfg.convertFormat);
+      cfg.convertVideoCodec = _enumByName(
+          VideoCodecType.values, map['convertVideoCodec'], cfg.convertVideoCodec);
+      cfg.convertAudioCodec = _enumByName(
+          AudioCodecType.values, map['convertAudioCodec'], cfg.convertAudioCodec);
+      cfg.convertAudioBitrateKbps =
+          (map['convertAudioBitrateKbps'] as num?)?.toInt() ??
+              cfg.convertAudioBitrateKbps;
+      cfg.convertAudioSampleRate =
+          (map['convertAudioSampleRate'] as num?)?.toInt() ??
+              cfg.convertAudioSampleRate;
+      cfg.convertHwAccel = _enumByName(
+          HwAccelType.values, map['convertHwAccel'], cfg.convertHwAccel);
 
       final lang = map['language'] as String?;
       if (lang == 'en') {
@@ -213,6 +227,12 @@ class AppSettingsService {
         'micAntiFeedback': cfg.micAntiFeedback,
         'autoCompressAfterRecord': cfg.autoCompressAfterRecord,
         'targetFileSizeMb': cfg.targetFileSizeMb,
+        'convertFormat': cfg.convertFormat.name,
+        'convertVideoCodec': cfg.convertVideoCodec.name,
+        'convertAudioCodec': cfg.convertAudioCodec.name,
+        'convertAudioBitrateKbps': cfg.convertAudioBitrateKbps,
+        'convertAudioSampleRate': cfg.convertAudioSampleRate,
+        'convertHwAccel': cfg.convertHwAccel.name,
       };
 
       await tmp.writeAsString(const JsonEncoder.withIndent('  ').convert(data));

@@ -163,9 +163,15 @@ class RecordingConfig {
 
   String customFileName;
 
-  // Auto-compress after recording (Messenger 25MB / Discord 8MB / Custom)
+  // Auto-compress / convert after recording (Messenger 25MB / Discord 8MB / Custom)
   bool autoCompressAfterRecord;
   double targetFileSizeMb;
+  ContainerFormat convertFormat;
+  VideoCodecType convertVideoCodec;
+  AudioCodecType convertAudioCodec;
+  int convertAudioBitrateKbps;
+  int convertAudioSampleRate;
+  HwAccelType convertHwAccel;
 
   RecordingConfig({
     this.format = ContainerFormat.mp4,
@@ -281,6 +287,12 @@ class RecordingConfig {
     this.customFileName = '',
     this.autoCompressAfterRecord = false,
     this.targetFileSizeMb = 25.0,
+    this.convertFormat = ContainerFormat.mp4,
+    this.convertVideoCodec = VideoCodecType.h264,
+    this.convertAudioCodec = AudioCodecType.aac,
+    this.convertAudioBitrateKbps = 128,
+    this.convertAudioSampleRate = 48000,
+    this.convertHwAccel = HwAccelType.auto,
   });
 }
 

@@ -18,7 +18,9 @@ class FFmpegPipelineService {
     var dir = Directory.current;
     for (var i = 0; i < 5; i++) {
       candidates.add('${dir.path}\\ffmpeg.exe');
-      candidates.add('${dir.path}\\record video NET AVALONIA\\dist\\windows\\ffmpeg.exe');
+      candidates.add(
+        '${dir.path}\\record video NET AVALONIA\\dist\\windows\\ffmpeg.exe',
+      );
       final parent = dir.parent;
       if (parent.path == dir.path) break;
       dir = parent;
@@ -75,7 +77,8 @@ class FFmpegPipelineService {
     final drawMouse = cfg.drawMouse ? '1' : '0';
 
     if (Platform.isWindows) {
-      final useDxgi = !forceGdiFallback &&
+      final useDxgi =
+          !forceGdiFallback &&
           cfg.captureMethod == ScreenCaptureMethod.dxgiDesktopDuplication &&
           (cfg.captureSource == CaptureSourceType.fullScreen ||
               cfg.captureSource == CaptureSourceType.customArea);
@@ -188,10 +191,16 @@ class FFmpegPipelineService {
         DownscaleFilter.lanczos => 'lanczos',
         DownscaleFilter.bilinear => 'bilinear',
       };
-      final scaleExpr = 'scale=${cfg.outputWidth}:${cfg.outputHeight}:flags=$flag';
+      final scaleExpr =
+          'scale=${cfg.outputWidth}:${cfg.outputHeight}:flags=$flag';
       if (filters.isNotEmpty) {
         filters[0] = '${filters[0]};[vout]$scaleExpr[vscaled]';
-        args.addAll(['-filter_complex', filters.join(';'), '-map', '[vscaled]']);
+        args.addAll([
+          '-filter_complex',
+          filters.join(';'),
+          '-map',
+          '[vscaled]',
+        ]);
       } else {
         args.addAll(['-vf', scaleExpr]);
       }
@@ -280,8 +289,12 @@ class FFmpegPipelineService {
     args.addAll(['-c:v', 'copy']);
 
     if (hasSpk || hasMic) {
-      final audioCodec = cfg.audioCodec == AudioCodecType.aac ? 'aac' : 'libmp3lame';
-      if (hasSpk && hasMic && cfg.audioTrackMode == AudioTrackMode.mixToSingleTrack) {
+      final audioCodec = cfg.audioCodec == AudioCodecType.aac
+          ? 'aac'
+          : 'libmp3lame';
+      if (hasSpk &&
+          hasMic &&
+          cfg.audioTrackMode == AudioTrackMode.mixToSingleTrack) {
         args.addAll([
           '-filter_complex',
           '[1:a][2:a]amix=inputs=2:duration=longest:dropout_transition=0,alimiter=limit=0.98[aout]',
@@ -310,12 +323,20 @@ class FFmpegPipelineService {
     required String outputPath,
     required double durationSeconds,
     required double targetSizeMb,
+    ContainerFormat format = ContainerFormat.mp4,
+    VideoCodecType videoCodec = VideoCodecType.h264,
+    AudioCodecType audioCodec = AudioCodecType.aac,
+    int audioBitrateKbps = 128,
+    int audioSampleRate = 48000,
+    HwAccelType hwAccel = HwAccelType.auto,
   }) {
     final safeSecs = durationSeconds < 1.0 ? 1.0 : durationSeconds;
     final targetBits = targetSizeMb * 1024.0 * 1024.0 * 8.0 * 0.92;
     final totalKbps = targetBits / (safeSecs * 1000.0);
-    final audioKbps = targetSizeMb <= 10.0 ? 64 : 128;
-    final videoKbps = (totalKbps - audioKbps).round().clamp(120, 25000);
+    final safeAudioKbps = audioBitrateKbps.clamp(32, 320);
+    final videoKbps = (totalKbps - safeAudioKbps).round().clamp(120, 25000);
+    final vEnc = _resolveEncoder(videoCodec, hwAccel);
+    final aEnc = audioCodec == AudioCodecType.aac ? 'aac' : 'libmp3lame';
 
     return <String>[
       '-y',
@@ -323,9 +344,11 @@ class FFmpegPipelineService {
       '-i',
       inputPath,
       '-c:v',
-      'libx264',
-      '-preset',
-      'fast',
+      vEnc,
+      if (!vEnc.contains('mf')) ...[
+        '-preset',
+        vEnc.contains('nvenc') ? 'p4' : 'fast',
+      ],
       '-b:v',
       '${videoKbps}k',
       '-maxrate',
@@ -335,11 +358,12 @@ class FFmpegPipelineService {
       '-pix_fmt',
       'yuv420p',
       '-c:a',
-      'aac',
+      aEnc,
       '-b:a',
-      '${audioKbps}k',
-      '-movflags',
-      '+faststart',
+      '${safeAudioKbps}k',
+      '-ar',
+      '$audioSampleRate',
+      if (format == ContainerFormat.mp4) ...['-movflags', '+faststart'],
       outputPath,
     ];
   }
@@ -358,7 +382,9 @@ class FFmpegPipelineService {
   }
 
   String buildCommandPreview(RecordingConfig cfg) {
-    final ff = Platform.isAndroid ? 'MediaProjection + MediaCodec' : resolveFFmpegPath();
+    final ff = Platform.isAndroid
+        ? 'MediaProjection + MediaCodec'
+        : resolveFFmpegPath();
     if (Platform.isAndroid) {
       return '$ff --format=${cfg.format.name.toUpperCase()} --vcodec=${cfg.videoCodec.name.toUpperCase()} --fps=${cfg.fps} --bitrate=${cfg.bitrateKbps}kbps --acodec=${cfg.audioCodec.name.toUpperCase()}';
     }

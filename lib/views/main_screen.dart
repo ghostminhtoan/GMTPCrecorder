@@ -6,6 +6,7 @@ import '../core/theme/gmtpc_theme.dart';
 import '../models/enums.dart';
 import '../models/recording_config.dart';
 import '../viewmodels/main_view_model.dart';
+import 'auto_convert_dialog.dart';
 import 'auto_update_dialog.dart';
 import 'floating_minibar_overlay.dart';
 import 'region_selector_dialog.dart';
@@ -377,6 +378,35 @@ class MainScreen extends StatelessWidget {
                   onChanged: (v) {
                     if (v != null) vm.updateConfig(() => c.hwAcceleration = v);
                   },
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: c.autoCompressAfterRecord
+                      ? GmtpcTheme.amberGold.withValues(alpha: 0.2)
+                      : GmtpcTheme.subpanelBg,
+                  foregroundColor: c.autoCompressAfterRecord
+                      ? GmtpcTheme.amberGold
+                      : GmtpcTheme.cyanNeon,
+                  side: BorderSide(
+                    color: c.autoCompressAfterRecord
+                        ? GmtpcTheme.amberGold
+                        : GmtpcTheme.border,
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                ),
+                onPressed: () => showDialog(
+                  context: context,
+                  builder: (_) => const AutoConvertDialog(),
+                ),
+                icon: const Text('📦'),
+                label: Text(
+                  c.autoCompressAfterRecord
+                      ? 'Convert ≤ ${c.targetFileSizeMb.round()} MB'
+                      : loc.tr('Auto Convert (OFF)', 'Auto Convert (OFF)'),
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
             ],

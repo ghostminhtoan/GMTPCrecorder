@@ -319,13 +319,19 @@ class RecordingEngine {
                 .last
                 .replaceAll(RegExp(r'\.[^.]+$'), '');
             final compressedOut =
-                '$dir$sep${nameNoExt}_${cfg.targetFileSizeMb.round()}MB.mp4';
+                '$dir$sep${nameNoExt}_${cfg.targetFileSizeMb.round()}MB.${cfg.convertFormat.name}';
             final durationSecs = _stats.elapsedTime.inMilliseconds / 1000.0;
             final compArgs = pipelineService.buildCompressToTargetSizeArgs(
               inputPath: _currentFinalOutput,
               outputPath: compressedOut,
               durationSeconds: durationSecs > 0 ? durationSecs : 5.0,
               targetSizeMb: cfg.targetFileSizeMb,
+              format: cfg.convertFormat,
+              videoCodec: cfg.convertVideoCodec,
+              audioCodec: cfg.convertAudioCodec,
+              audioBitrateKbps: cfg.convertAudioBitrateKbps,
+              audioSampleRate: cfg.convertAudioSampleRate,
+              hwAccel: cfg.convertHwAccel,
             );
             final compRes = await Process.run(ffmpeg, compArgs);
             if (compRes.exitCode == 0 && File(compressedOut).existsSync()) {
