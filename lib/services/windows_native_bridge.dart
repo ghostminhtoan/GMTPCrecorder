@@ -54,6 +54,17 @@ typedef _WaveOutGetDevCapsWNative = Uint32 Function(
 typedef _WaveOutGetDevCapsWDart = int Function(
     int uDeviceID, Pointer<Uint8> pwoc, int cbwoc);
 
+typedef _GmtpcStartLoopbackNative = Int32 Function(
+    Pointer<Utf16> deviceName, Pointer<Utf16> wavPath, Float volume);
+typedef _GmtpcStartLoopbackDart = int Function(
+    Pointer<Utf16> deviceName, Pointer<Utf16> wavPath, double volume);
+
+typedef _GmtpcStopLoopbackNative = Void Function();
+typedef _GmtpcStopLoopbackDart = void Function();
+
+typedef _GmtpcGetPeakNative = Float Function();
+typedef _GmtpcGetPeakDart = double Function();
+
 class WindowsNativeBridge {
   WindowsNativeBridge._();
   static final WindowsNativeBridge instance = WindowsNativeBridge._();
@@ -61,6 +72,7 @@ class WindowsNativeBridge {
   DynamicLibrary? _user32;
   DynamicLibrary? _kernel32;
   DynamicLibrary? _winmm;
+  DynamicLibrary? _selfExe;
 
   static final List<String> _collectedWindows = [];
 
@@ -69,6 +81,63 @@ class WindowsNativeBridge {
     _user32 ??= DynamicLibrary.open('user32.dll');
     _kernel32 ??= DynamicLibrary.open('kernel32.dll');
     _winmm ??= DynamicLibrary.open('winmm.dll');
+    _selfExe ??= DynamicLibrary.executable();
+  }
+
+  bool startSpeakerLoopback(
+      String deviceName, String wavPath, double volume) {
+    if (!Platform.isWindows) return false;
+    _ensureLoaded();
+    try {
+      final fn = _selfExe!.lookupFunction<_GmtpcStartLoopbackNative,
+          _GmtpcStartLoopbackDart>('gmtpc_start_loopback');
+      final devPtr = deviceName.toNativeUtf16();
+      final pathPtr = wavPath.toNativeUtf16();
+      try {
+        return fn(devPtr, pathPtr, volume) != 0;
+      } finally {
+        calloc.free(devPtr);
+        calloc.free(pathPtr);
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void stopSpeakerLoopback() {
+    if (!Platform.isWindows) return;
+    _ensureLoaded();
+    try {
+      final fn = _selfExe!.lookupFunction<_GmtpcStopLoopbackNative,
+          _GmtpcStopLoopbackDart>('gmtpc_stop_loopback');
+      fn();
+    } catch (_) {}
+  }
+
+  double getSpeakerPeak() {
+    if (!Platform.isWindows) return 0.0;
+    _ensureLoaded();
+    try {
+      final fn = _selfExe!
+          .lookupFunction<_GmtpcGetPeakNative, _GmtpcGetPeakDart>(
+              'gmtpc_get_speaker_peak');
+      return fn().clamp(0.0, 1.0);
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  double getMicPeak() {
+    if (!Platform.isWindows) return 0.0;
+    _ensureLoaded();
+    try {
+      final fn = _selfExe!
+          .lookupFunction<_GmtpcGetPeakNative, _GmtpcGetPeakDart>(
+              'gmtpc_get_mic_peak');
+      return fn().clamp(0.0, 1.0);
+    } catch (_) {
+      return 0.0;
+    }
   }
 
   static int _enumWindowsCallback(int hWnd, int lParam) {

@@ -41,6 +41,7 @@ class RecordingEngine {
   DateTime? _pauseStartedAt;
 
   String _currentTempVideo = '';
+  String _currentTempSpeaker = '';
   String _currentTempMic = '';
   String _currentFinalOutput = '';
   RecordingConfig? _activeConfig;
@@ -49,18 +50,27 @@ class RecordingEngine {
 
   void startVuPreview(RecordingConfig Function() getConfig) {
     _vuTimer?.cancel();
-    _vuTimer = Timer.periodic(const Duration(milliseconds: 120), (_) {
-      if (_state != RecordingState.recording) {
-        return;
-      }
+    _vuTimer = Timer.periodic(const Duration(milliseconds: 90), (_) {
       final cfg = getConfig();
-      final sys = cfg.recordSystemAudio
-          ? (0.15 + _rng.nextDouble() * 0.45) * (cfg.systemAudioVolume / 100.0)
-          : 0.0;
-      final mic = cfg.recordMicrophone
-          ? (0.18 + _rng.nextDouble() * 0.55) * (cfg.microphoneVolume / 100.0)
-          : 0.0;
-      _vuController.add((sys.clamp(0.0, 1.0), mic.clamp(0.0, 1.0)));
+      if (Platform.isWindows) {
+        final sys = cfg.recordSystemAudio
+            ? WindowsNativeBridge.instance.getSpeakerPeak() *
+                (cfg.systemAudioVolume / 100.0)
+            : 0.0;
+        final mic = cfg.recordMicrophone
+            ? WindowsNativeBridge.instance.getMicPeak() *
+                (cfg.microphoneVolume / 100.0)
+            : 0.0;
+        _vuController.add((sys.clamp(0.0, 1.0), mic.clamp(0.0, 1.0)));
+      } else if (_state == RecordingState.recording) {
+        final sys = cfg.recordSystemAudio
+            ? (0.15 + _rng.nextDouble() * 0.45) * (cfg.systemAudioVolume / 100.0)
+            : 0.0;
+        final mic = cfg.recordMicrophone
+            ? (0.18 + _rng.nextDouble() * 0.55) * (cfg.microphoneVolume / 100.0)
+            : 0.0;
+        _vuController.add((sys.clamp(0.0, 1.0), mic.clamp(0.0, 1.0)));
+      }
     });
   }
 
@@ -89,6 +99,8 @@ class RecordingEngine {
 
     _currentFinalOutput = '${sessionDir.path}$sep$baseName.$ext';
     _currentTempVideo = '${sessionDir.path}${sep}temp_video_$stamp.mkv';
+    _currentTempSpeaker =
+        '${sessionDir.path}$sep${baseName}_Track_SystemAudio.wav';
     _currentTempMic = '${sessionDir.path}$sep${baseName}_Track_Microphone.wav';
 
     _stats
@@ -144,6 +156,15 @@ class RecordingEngine {
       }
 
       _attachFFmpegStatsListener(_ffmpegProcess!);
+
+      // Start Windows System Audio (Speaker Loopback) via native WASAPI
+      if (cfg.recordSystemAudio) {
+        WindowsNativeBridge.instance.startSpeakerLoopback(
+          cfg.selectedSpeakerDeviceId,
+          _currentTempSpeaker,
+          cfg.systemAudioVolume / 100.0,
+        );
+      }
 
       // Start Windows Microphone capture via FFmpeg DirectShow
       if (cfg.recordMicrophone) {
@@ -271,16 +292,19 @@ class RecordingEngine {
         stopProc(_ffmpegProcess),
         stopProc(_micProcess),
       ]);
+      WindowsNativeBridge.instance.stopSpeakerLoopback();
       _ffmpegProcess = null;
       _micProcess = null;
 
       if (_activeConfig != null && File(_currentTempVideo).existsSync()) {
         final cfg = _activeConfig!;
         final ffmpeg = pipelineService.resolveFFmpegPath();
+        final hasSpkFile = File(_currentTempSpeaker).existsSync() &&
+            File(_currentTempSpeaker).lengthSync() > 44;
         final hasMicFile = File(_currentTempMic).existsSync() &&
             File(_currentTempMic).lengthSync() > 44;
 
-        if (cfg.format == ContainerFormat.mkv && !hasMicFile) {
+        if (cfg.format == ContainerFormat.mkv && !hasSpkFile && !hasMicFile) {
           // Instant rename for MKV without separate audio track
           try {
             if (File(_currentFinalOutput).existsSync()) {
@@ -294,6 +318,7 @@ class RecordingEngine {
           final muxArgs = pipelineService.buildMuxArgs(
             cfg: cfg,
             tempVideoPath: _currentTempVideo,
+            speakerWavPath: hasSpkFile ? _currentTempSpeaker : null,
             micWavPath: hasMicFile ? _currentTempMic : null,
             finalOutputPath: _currentFinalOutput,
           );
