@@ -74,13 +74,31 @@ class MainScreen extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           SizedBox(
-                            width: 64,
-                            height: 64,
-                            child: CircularProgressIndicator(
-                              value: progress > 0 ? progress : null,
-                              strokeWidth: 5,
-                              color: GmtpcTheme.amberGold,
-                              backgroundColor: GmtpcTheme.border,
+                            width: 90,
+                            height: 90,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 90,
+                                  height: 90,
+                                  child: CircularProgressIndicator(
+                                    value: progress > 0 ? progress : null,
+                                    strokeWidth: 7,
+                                    color: GmtpcTheme.amberGold,
+                                    backgroundColor: GmtpcTheme.border,
+                                  ),
+                                ),
+                                Text(
+                                  '$pct%',
+                                  style: const TextStyle(
+                                    fontFamily: GmtpcTheme.monoFont,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: GmtpcTheme.cyanNeon,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(height: 14),

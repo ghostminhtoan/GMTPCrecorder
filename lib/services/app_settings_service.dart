@@ -10,6 +10,12 @@ import '../models/recording_config.dart';
 class AppSettingsService {
   static Future<String> resolvePortableRoot() async {
     if (Platform.isWindows) {
+      for (final arg in Platform.executableArguments) {
+        if (arg.startsWith('--portable-root=')) {
+          final val = arg.substring('--portable-root='.length).replaceAll('"', '').trim();
+          if (val.isNotEmpty) return val;
+        }
+      }
       final envRoot = Platform.environment['GMTPC_PORTABLE_ROOT'];
       if (envRoot != null && envRoot.trim().isNotEmpty) {
         return envRoot.trim();

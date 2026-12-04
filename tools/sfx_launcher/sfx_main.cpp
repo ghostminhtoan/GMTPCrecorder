@@ -86,7 +86,7 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR lpCmdLine, int) {
 
   SetEnvironmentVariableW(L"GMTPC_PORTABLE_ROOT", launcherDir.c_str());
 
-  std::wstring cmdLine = L"\"" + exePath + L"\"";
+  std::wstring cmdLine = L"\"" + exePath + L"\" --portable-root=\"" + launcherDir + L"\"";
   if (lpCmdLine && lpCmdLine[0] != L'\0') {
     cmdLine += L" ";
     cmdLine += lpCmdLine;

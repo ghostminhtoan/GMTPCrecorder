@@ -362,19 +362,22 @@ class RecordingEngine {
               hwAccel: cfg.convertHwAccel,
               resolutionPreset: cfg.convertResolutionPreset,
             );
-            _convertProgressController.add(0.0);
-            final compProc = await Process.start(ffmpeg, compArgs);
-            final totalDur = durationSecs > 0 ? durationSecs : 5.0;
-            compProc.stderr.transform(utf8.decoder).listen((chunk) {
-              final m = RegExp(r'time=(\d+):(\d+):(\d+\.\d+)')
-                  .firstMatch(chunk);
+            _convertProgressController.add(0.01);
+            final progArgs = <String>[
+              '-progress',
+              'pipe:1',
+              '-nostats',
+              ...compArgs,
+            ];
+            final compProc = await Process.start(ffmpeg, progArgs);
+            final totalUs =
+                ((durationSecs > 0 ? durationSecs : 5.0) * 1000000.0);
+            compProc.stdout.transform(utf8.decoder).listen((chunk) {
+              final m = RegExp(r'out_time_ms=(\d+)').firstMatch(chunk);
               if (m != null) {
-                final h = int.tryParse(m.group(1) ?? '0') ?? 0;
-                final min = int.tryParse(m.group(2) ?? '0') ?? 0;
-                final sec = double.tryParse(m.group(3) ?? '0') ?? 0.0;
-                final cur = h * 3600.0 + min * 60.0 + sec;
+                final us = double.tryParse(m.group(1) ?? '0') ?? 0.0;
                 _convertProgressController
-                    .add((cur / totalDur).clamp(0.0, 0.99));
+                    .add((us / totalUs).clamp(0.01, 0.99));
               }
             });
             final exitCode = await compProc.exitCode;
